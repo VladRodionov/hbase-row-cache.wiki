@@ -1,8 +1,8 @@
 ## Why Row-Level Caching Matters for HBase in the Cloud Era
 
-Modern HBase deployments increasingly run on **disaggregated storage**: HDFS backed by remote disks, or directly on **cloud object stores** such as S3-compatible systems. In these environments, storage latency is remote and variable, and the traditional HBase block cache becomes both **essential and expensive**.
+Modern HBase deployments increasingly run on disaggregated storage: HDFS backed by remote disks, or directly on **cloud object stores** such as S3-compatible systems. In these environments, storage latency is remote and variable, and the traditional HBase block cache becomes both essential and expensive.
 
-At the same time, HBase is used more and more as an **online serving store**—not only for AI/ML, but also for classic operational workloads where predictable latency and infrastructure efficiency are critical.
+At the same time, HBase is used more and more as an online serving store—not only for AI/ML, but also for classic operational workloads where predictable latency and infrastructure efficiency are critical.
 
 A **row cache** does not replace the block cache. Instead, it addresses a different and increasingly dominant cost center: **redundant memory usage and repeated read-path work**, especially painful in cloud and object-store-backed systems.
 
@@ -10,7 +10,7 @@ A **row cache** does not replace the block cache. Instead, it addresses a differ
 
 ## Clarifying the Architecture: Multi-Level Row Cache with Carrot Cache
 
-HBase Row Cache built on **Carrot Cache** uses a **multi-level caching design**:
+HBase Row Cache built on [Carrot Cache](https://github.com/carrotdata/carrot-cache) uses a **multi-level caching design**:
 
 - **L1 on-heap cache** implemented via the Java **Caffeine** library
 - **L2 mostly off-heap cache** backed by Carrot Cache’s custom memory management
@@ -19,12 +19,14 @@ HBase Row Cache built on **Carrot Cache** uses a **multi-level caching design**:
 This design provides:
 
 - Extremely fast access for the hottest rows (L1)
-- Large cache capacity without GC pressure (L2)
+- Large cache capacity without GC pressure (L2/L3)
 - Predictable latency under skewed or bursty access patterns
+
+As a good bonus you get the most advanced data compression (`zstd` with dictionary) for free :)
 
 It is important to be precise about semantics:
 
-- **Row reconstruction is not completely eliminated**
+- Row reconstruction is not completely eliminated (if fetched from L2/L3)
 - For some access patterns, lightweight reconstruction or projection is unavoidable
 - The key benefit is that **expensive and repetitive work is amortized**, not repeated from scratch
 
@@ -77,7 +79,7 @@ For `Get`-dominated workloads, row cache delivers **higher effective hit rates p
 
 ---
 
-## AI and ML Workloads Where Row Cache Excels
+## AI and ML Workloads Where Row Cache usage may be advantageous 
 
 ### 1) ML Feature Stores (Online Inference)
 
@@ -208,19 +210,12 @@ For `Get`-dominated workloads, row cache delivers **higher effective hit rates p
 
 ## Row Cache + Block Cache: Complementary, Not Competing
 
-In disaggregated storage systems:
-
-- **Block cache remains mandatory** to mitigate remote I/O
-- **Row cache dramatically reduces how much block cache is actually required**
+In disaggregated storage systems Block cache remains mandatory to mitigate remote I/O but Row cache dramatically reduces how much block cache is actually required.
 
 The combination yields:
 - Smaller block caches
 - Higher effective memory utilization
 - More predictable performance
-
----
-
-## Why This Matters for HBase
 
 From a platform perspective, row-level caching enables:
 
