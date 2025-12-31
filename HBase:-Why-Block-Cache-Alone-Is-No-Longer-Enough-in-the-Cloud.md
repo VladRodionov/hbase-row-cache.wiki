@@ -14,6 +14,7 @@ HBase Row Cache built on **Carrot Cache** uses a **multi-level caching design**:
 
 - **L1 on-heap cache** implemented via the Java **Caffeine** library
 - **L2 mostly off-heap cache** backed by Carrot Cache’s custom memory management
+- **L3 (NVMe SSD, optional)
 
 This design provides:
 
